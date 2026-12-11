@@ -1861,3 +1861,25 @@ footer{
     #destacados-inicio:empty  { min-height: 768px; }
     #filtros-destacados:empty { min-height: 34px; }
 }
+
+/* Celular: una tabla .tabla-apilada se ve como tarjetas, sin desplazamiento lateral.
+   Cada celda muestra su columna con data-label (lo pone el script de la página). */
+@media (max-width: 575.98px){
+    .tabla-apilada thead{ display: none; }
+    .tabla-apilada tr{
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--borde);
+    }
+    .tabla-apilada td{ border: 0; padding: 2px 0 !important; text-align: left !important; white-space: normal; }
+    .tabla-apilada td::before{
+        content: attr(data-label);
+        display: block;
+        font-size: .72rem;
+        color: var(--texto-suave);
+    }
+    .tabla-apilada td[colspan]{ grid-column: 1 / -1; }
+    .tabla-apilada td[colspan]::before{ content: none; }
+}

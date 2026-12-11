@@ -51,12 +51,13 @@
             `<tr><td colspan="5" class="text-center text-body-secondary py-4">No hay pedidos pendientes</td></tr>` :
             pedidos.map(p => {
                 const estado = ESTADOS_PEDIDO[p.estado] || { texto: p.estado, clase: "" }
+                // data-label: en celular cada fila se muestra como tarjeta con su etiqueta (ver .tabla-apilada)
                 return `<tr>
-                    <td class="fw-semibold">${p.idpedido}</td>
-                    <td class="text-nowrap">${fecha(p.fecha)}</td>
-                    <td>${escaparHTML(p.perfiles ? p.perfiles.nombre || "" : "")}</td>
-                    <td class="text-end text-nowrap">${soles(p.total)}</td>
-                    <td><span class="estado-pedido ${estado.clase}">${estado.texto}</span></td>
+                    <td class="fw-semibold" data-label="N.°">${p.idpedido}</td>
+                    <td class="text-nowrap" data-label="Fecha">${fecha(p.fecha)}</td>
+                    <td data-label="Cliente">${escaparHTML(p.perfiles ? p.perfiles.nombre || "" : "")}</td>
+                    <td class="text-end text-nowrap" data-label="Total">${soles(p.total)}</td>
+                    <td data-label="Estado"><span class="estado-pedido ${estado.clase}">${estado.texto}</span></td>
                 </tr>`
             }).join("")
     }
