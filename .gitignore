@@ -1,0 +1,5 @@
+node_modules/
+coverage/
+.claude/launch.json
+canva/
+docs/capturas/

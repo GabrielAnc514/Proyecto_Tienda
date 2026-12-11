@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  El Galpon del Costo - hosting en la nube (S3 privado + CloudFront con HTTPS) y rol
+  para que GitHub Actions despliegue sin claves guardadas (OIDC). Supabase sigue siendo
+  el backend gestionado: aqui solo se publican los archivos de la pagina.
+
+Parameters:
+  RepositoriosPermitidos:
+    Type: CommaDelimitedList
+    Description: Repos (owner/repo) que pueden desplegar (rama master / entorno produccion)
+    Default: GabrielAnc514/Proyecto_Tienda,Geraldy2103/U_Proyecto_Tienda
+  RepositoriosPermitidosIds:
+    Type: CommaDelimitedList
+    Description: Los mismos repos con ids fijos (owner@id/repo@id), formato nuevo del token de GitHub
+    Default: GabrielAnc514@178862027/Proyecto_Tienda@1386185124,Geraldy2103@211614017/U_Proyecto_Tienda@1402625760
+  CrearProveedorOidc:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: "false si la cuenta ya tiene el proveedor token.actions.githubusercontent.com"
+
+Conditions:
+  CrearOidc: !Equals [!Ref CrearProveedorOidc, "true"]
+
+Resources:
+  # ---------- Archivos de la pagina (bucket privado: solo CloudFront lo lee) ----------
+  BucketSitio:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      Tags:
+        - { Key: proyecto, Value: galpon-del-costo }
+
+  ControlAccesoOrigen:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # ---------- Distribucion: URL publica con HTTPS ----------
+  Distribucion:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: El Galpon del Costo
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: s3-sitio
+            DomainName: !GetAtt BucketSitio.RegionalDomainName
+            OriginAccessControlId: !GetAtt ControlAccesoOrigen.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: s3-sitio
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03   # Managed-SecurityHeadersPolicy
+        CustomErrorResponses:
+          - { ErrorCode: 403, ResponseCode: 404, ResponsePagePath: /index.html, ErrorCachingMinTTL: 10 }
+      Tags:
+        - { Key: proyecto, Value: galpon-del-costo }
+
+  PoliticaBucket:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketSitio
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloCloudFront
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${BucketSitio.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribucion}"
+
+  # ---------- GitHub Actions entra a AWS sin claves (OIDC) ----------
+  ProveedorGithub:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CrearOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1]
+
+  RolDespliegue:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: GitHub Actions publica la pagina (entorno produccion de los repos permitidos)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  # El job de despliegue usa el entorno "produccion", restringido a la rama master
+                  # en GitHub (Settings > Environments). GitHub firma el token con el formato
+                  # nuevo (owner@id/repo@id, ids fijos) o el clasico (owner/repo): se aceptan ambos.
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [0, !Ref RepositoriosPermitidos] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [1, !Ref RepositoriosPermitidos] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [0, !Ref RepositoriosPermitidosIds] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [1, !Ref RepositoriosPermitidosIds] }
+      Policies:
+        - PolicyName: publicar-sitio
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt BucketSitio.Arn
+              - Effect: Allow
+                Action: [s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${BucketSitio.Arn}/*"
+              - Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribucion}"
+
+Outputs:
+  UrlPublica:
+    Description: Direccion publica de la tienda
+    Value: !Sub "https://${Distribucion.DomainName}"
+  Bucket:
+    Value: !Ref BucketSitio
+  DistribucionId:
+    Value: !Ref Distribucion
+  RolDespliegueArn:
+    Description: Va en la variable AWS_ROLE_ARN del repositorio
+    Value: !GetAtt RolDespliegue.Arn

@@ -1,0 +1,94 @@
+# Pipeline de integración continua y despliegue (punto 1)
+# push o pull request a master -> instalar -> npm test -> (solo push a master y si todo pasa) publicar en AWS -> verificar
+# AWS: S3 privado + CloudFront (infra/aws/despliegue.yml). GitHub entra a AWS por OIDC: no hay claves guardadas.
+# Supabase es el backend gestionado (sin servidor propio): aquí solo se publican los archivos de la página.
+name: CI y despliegue
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: despliegue-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    name: Instalar y probar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas (npm test)
+        run: npm test
+        env:
+          # Cuenta de prueba para las pruebas de integración (secrets del repositorio, nunca en el código)
+          SUPABASE_TEST_EMAIL: ${{ secrets.SUPABASE_TEST_EMAIL }}
+          SUPABASE_TEST_PASSWORD: ${{ secrets.SUPABASE_TEST_PASSWORD }}
+
+  desplegar:
+    name: Publicar en AWS
+    needs: pruebas            # si las pruebas fallan, este paso no se ejecuta
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write         # para entrar a AWS por OIDC, sin claves
+    environment:
+      name: produccion
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Entrar a AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Subir la página a S3
+        run: |
+          EXCLUIR=(--exclude ".git*" --exclude ".github/*" --exclude ".claude/*" --exclude "node_modules/*"
+                   --exclude "tests/*" --exclude "docs/*" --exclude "infra/*" --exclude "supabase/*"
+                   --exclude "canva/*" --exclude "coverage/*" --exclude "package*.json" --exclude "*.md")
+          # archivos estáticos: se pueden guardar en caché 1 día
+          aws s3 sync . "s3://${{ vars.AWS_BUCKET }}" --delete "${EXCLUIR[@]}" --exclude "*.html" \
+            --cache-control "public, max-age=86400"
+          # páginas HTML: siempre la versión nueva
+          aws s3 sync . "s3://${{ vars.AWS_BUCKET }}" --delete "${EXCLUIR[@]}" --exclude "*" --include "*.html" \
+            --cache-control "no-cache"
+
+      - name: Limpiar la caché de CloudFront
+        run: |
+          aws cloudfront create-invalidation --distribution-id "${{ vars.AWS_DISTRIBUTION_ID }}" --paths "/*" \
+            --query "Invalidation.Id" --output text
+
+      - name: Verificar que la página responde
+        run: |
+          for intento in 1 2 3 4 5 6; do
+            codigo=$(curl -s -o pagina.html -w "%{http_code}" "${{ vars.SITE_URL }}/?v=${{ github.sha }}")
+            if [ "$codigo" = "200" ] && grep -q "El Galpón del Costo" pagina.html; then
+              echo "OK: ${{ vars.SITE_URL }} responde 200 con la tienda"; exit 0
+            fi
+            echo "Intento $intento: HTTP $codigo, reintentando..."; sleep 10
+          done
+          echo "La página publicada no responde correctamente"; exit 1
+
+      - name: Resumen
+        run: |
+          echo "### Tienda publicada :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ vars.SITE_URL }} — commit \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
