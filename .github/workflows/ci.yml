@@ -64,7 +64,10 @@ jobs:
         run: |
           EXCLUIR=(--exclude ".git*" --exclude ".github/*" --exclude ".claude/*" --exclude "node_modules/*"
                    --exclude "tests/*" --exclude "docs/*" --exclude "infra/*" --exclude "supabase/*"
-                   --exclude "canva/*" --exclude "coverage/*" --exclude "package*.json" --exclude "*.md")
+                   --exclude "canva/*" --exclude "coverage/*" --exclude "package*.json" --exclude "*.md"
+                   # el paquete completo de Font Awesome (47 MB) no se publica: la página
+                   # usa el subconjunto de css/fa/, el paquete solo sirve para regenerarlo
+                   --exclude "css/fontawesome-free-7.3.1-web/*")
           # archivos estáticos: se pueden guardar en caché 1 día
           aws s3 sync . "s3://${{ vars.AWS_BUCKET }}" --delete "${EXCLUIR[@]}" --exclude "*.html" \
             --cache-control "public, max-age=86400"
