@@ -9,6 +9,10 @@ Parameters:
     Type: CommaDelimitedList
     Description: Repos (owner/repo) que pueden desplegar (rama master / entorno produccion)
     Default: GabrielAnc514/Proyecto_Tienda,Geraldy2103/U_Proyecto_Tienda
+  RepositoriosPermitidosIds:
+    Type: CommaDelimitedList
+    Description: Los mismos repos con ids fijos (owner@id/repo@id), formato nuevo del token de GitHub
+    Default: GabrielAnc514@178862027/Proyecto_Tienda@1386185124,Geraldy2103@211614017/U_Proyecto_Tienda@1402625760
   CrearProveedorOidc:
     Type: String
     AllowedValues: ["true", "false"]
@@ -98,7 +102,7 @@ Resources:
   RolDespliegue:
     Type: AWS::IAM::Role
     Properties:
-      Description: GitHub Actions publica la pagina (solo master de los repos permitidos)
+      Description: GitHub Actions publica la pagina (entorno produccion de los repos permitidos)
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -112,19 +116,21 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
               StringLike:
                 token.actions.githubusercontent.com:sub:
-                  - !Sub
-                    - "repo:${Repo}:ref:refs/heads/master"
-                    - { Repo: !Select [0, !Ref RepositoriosPermitidos] }
-                  - !Sub
-                    - "repo:${Repo}:ref:refs/heads/master"
-                    - { Repo: !Select [1, !Ref RepositoriosPermitidos] }
-                  # el job de despliegue usa el entorno "produccion" (solo se ejecuta en master)
+                  # El job de despliegue usa el entorno "produccion", restringido a la rama master
+                  # en GitHub (Settings > Environments). GitHub firma el token con el formato
+                  # nuevo (owner@id/repo@id, ids fijos) o el clasico (owner/repo): se aceptan ambos.
                   - !Sub
                     - "repo:${Repo}:environment:produccion"
                     - { Repo: !Select [0, !Ref RepositoriosPermitidos] }
                   - !Sub
                     - "repo:${Repo}:environment:produccion"
                     - { Repo: !Select [1, !Ref RepositoriosPermitidos] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [0, !Ref RepositoriosPermitidosIds] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [1, !Ref RepositoriosPermitidosIds] }
       Policies:
         - PolicyName: publicar-sitio
           PolicyDocument:
