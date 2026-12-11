@@ -3,6 +3,30 @@
     const filtrosDestacados = document.getElementById("filtros-destacados")
     const destacadosInicio = document.getElementById("destacados-inicio")
     const CANTIDAD_DESTACADOS = 10
+
+    /* Copias optimizadas de las fotos de categoría, servidas desde nuestro propio
+       dominio. La base guarda JPEG de 1200x540 alojados en servicios.campus.pe que
+       pesaban 2,157 KB entre las ocho, para tarjetas que no pasan de 263 px de ancho.
+       No se toca la base: si una categoría no tiene copia local, se usa su foto original. */
+    const CATEGORIAS_LOCALES = new Set(
+        ["bebidas", "carnes", "condimentos", "frutas", "granos", "lacteos", "pescados", "reposteria"])
+
+    /* De "https://.../categorias/carnes.jpg" saca "carnes", o null si no hay copia local */
+    const copiaLocal = (url) => {
+        const m = /\/categorias\/([a-z0-9_-]+)\.(?:jpe?g|png|webp)$/i.exec(url || "")
+        const base = m && m[1].toLowerCase()
+        return base && CATEGORIAS_LOCALES.has(base) ? base : null
+    }
+
+    const imagenCategoria = (c) => {
+        const base = copiaLocal(c.foto)
+        const alt = escaparHTML(c.nombre)
+        if (!base) return `<img src="${c.foto || IMAGEN_SIN_FOTO}" alt="${alt}" width="640" height="288" loading="lazy" decoding="async">`
+        return `<img src="img/categorias/${base}-640.webp"
+                            srcset="img/categorias/${base}-320.webp 320w, img/categorias/${base}-640.webp 640w"
+                            sizes="(min-width: 992px) 25vw, 50vw"
+                            width="640" height="288" loading="lazy" decoding="async" alt="${alt}">`
+    }
     const COLUMNAS = "idproducto, nombre, precio, preciorebajado, imagenchica, stock, stock_minimo"  // sin costo (no es público)
 
     /* ---------- Compra por categorías: foto + nombre ---------- */
@@ -11,7 +35,7 @@
             categoriasInicio.innerHTML = categorias.map(c => `
                 <div class="col">
                     <a class="tarjeta-categoria" data-categoria="${c.idcategoria}">
-                        <img src="${c.foto || IMAGEN_SIN_FOTO}" alt="${escaparHTML(c.nombre)}" loading="lazy">
+                        ${imagenCategoria(c)}
                         <span>${escaparHTML(c.nombre)}</span>
                     </a>
                 </div>`).join("")
