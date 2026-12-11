@@ -266,6 +266,27 @@ const menuItems = [
 
 /* La página de ingreso se abre desde "Mi cuenta" */
 const paginaIngresar = {etiqueta: "Ingresar", pagina: "pages/login.html", codigo: "js/pages/login.js"}
+
+/* ---------- Enlaces profundos (#tienda, #mis-pedidos, ...) ----------
+   La sección abierta queda reflejada en la URL. Así se puede compartir el enlace
+   del catálogo, funciona el botón "atrás" del navegador y cada página se puede
+   medir por separado con herramientas como Lighthouse. */
+
+/* "Mis pedidos" -> "mis-pedidos" */
+const aRuta = (etiqueta) => etiqueta.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")     /* quita las tildes */
+    .replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+
+/* "mis-pedidos" -> la opción del menú que le corresponde (sin ruta = Inicio) */
+const porRuta = (ruta) => ruta === ""
+    ? menuItems.find(i => i.etiqueta === "Inicio")
+    : [...menuItems, paginaIngresar].find(i => aRuta(i.etiqueta) === ruta)
+
+/* La ruta que viene en la URL, ya limpia: "#/tienda" o "#tienda" -> "tienda" */
+const rutaActual = () => location.hash.replace(/^#\/?/, "")
+
+/* Avisa que el próximo "hashchange" lo provocamos nosotros y no hay que recargar nada */
+let rutaPropia = false
 const mainContent = document.getElementById("main-content")
 const zonaCuenta = document.getElementById("zona-cuenta")
 const menuCategorias = document.getElementById("menu-categorias")
@@ -306,6 +327,17 @@ const cargarPagina = (item) => {
         mostrarNotificacion("Inicia sesión para continuar", "fa-circle-info")
         irAPagina("Ingresar")
         return
+    }
+
+    /* La URL pasa a nombrar la sección abierta, sin recargar la página */
+    const ruta = "#" + aRuta(item.etiqueta)
+    if (location.hash !== ruta) {
+        if (location.hash === "") {
+            history.replaceState(null, "", ruta)   /* primera carga: no ensucia el historial */
+        } else {
+            rutaPropia = true
+            location.hash = ruta
+        }
     }
 
     /*fetch() significa básicamente:"Ve a buscar este recurso."
@@ -506,7 +538,15 @@ const actualizarResumenCuenta = () => {
 /* Al abrir la página: primero vemos si hay sesión, luego armamos el menú y mostramos Inicio */
 cargarUsuario().then(() => {
     dibujarMenu()
-    irAPagina("Inicio")
+    const inicial = porRuta(rutaActual())
+    cargarPagina(inicial && puedeVer(inicial) ? inicial : menuItems.find(i => i.etiqueta === "Inicio"))
+})
+
+/* Botones "atrás" y "adelante" del navegador */
+window.addEventListener("hashchange", () => {
+    if (rutaPropia) { rutaPropia = false; return }   /* el cambio lo hicimos nosotros */
+    const item = porRuta(rutaActual())
+    if (item && puedeVer(item)) cargarPagina(item)
 })
 
 class HeaderComponent extends HTMLElement { /*"HeaderComponent" es el nombre de la clase que define el componente personalizado. "extends HTMLElement" significa que este componente es un tipo especial de elemento HTML.*/

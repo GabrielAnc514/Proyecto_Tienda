@@ -17,8 +17,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Iconos: subconjunto propio de Font Awesome (solo los que usa el sitio).
+       Va como <link> y no como @import dentro de style.css: el @import obligaba al
+       navegador a bajar style.css primero para recién descubrir los iconos. -->
+  <link rel="preload" href="css/fa/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/fa/fa-subset.css?v=1">
+
   <!-- Hoja de estilos propia -->
-  <link rel="stylesheet" href="css/style.css?v=22">
+  <link rel="stylesheet" href="css/style.css?v=24">
 </head>
 
 <body>
@@ -82,9 +88,7 @@
 
 
   <!-- Contenido principal de la página -->
-  <main id="main-content">
-
-  </main>
+  <main id="main-content"></main>
 
   <!-- Aquí aparecen los avisos cortos (por ejemplo "se agregó al carrito") -->
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedor-notificaciones"></div>
