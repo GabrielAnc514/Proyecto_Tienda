@@ -3,7 +3,13 @@
 
         <!-- Banner principal -->
         <div class="hero mb-4">
-            <img class="hero-img" src="img/banner-inicio.webp"
+            <img class="hero-img" src="img/banner-inicio-1280.webp"
+                srcset="img/banner-inicio-640.webp 640w,
+                        img/banner-inicio-960.webp 960w,
+                        img/banner-inicio-1280.webp 1280w,
+                        img/banner-inicio-1920.webp 1920w"
+                sizes="(min-width: 1200px) 1140px, 100vw"
+                width="1280" height="512" fetchpriority="high" decoding="async"
                 alt="Carrito lleno de abarrotes en el almacén de El Galpón del Costo">
             <div class="hero-texto">
                 <h1>Todo lo que necesitas para tu hogar, <span>al mejor precio</span></h1>
@@ -53,7 +59,11 @@
                     Cotiza aquí <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
-            <img src="img/banner-inicio.webp" alt="Almacén de El Galpón del Costo" loading="lazy">
+            <img src="img/banner-inicio-960.webp"
+                srcset="img/banner-inicio-640.webp 640w, img/banner-inicio-960.webp 960w"
+                sizes="(min-width: 768px) 50vw, 100vw"
+                width="960" height="384" loading="lazy" decoding="async"
+                alt="Almacén de El Galpón del Costo">
         </div>
     </div>
 </section>
