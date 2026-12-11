@@ -1,0 +1,13 @@
+{
+  "name": "galpon-del-costo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tienda web El Galpón del Costo (HTML + Bootstrap + Supabase)",
+  "scripts": {
+    "test": "node --test tests/despliegue/",
+    "start": "node .claude/servidor-local.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
