@@ -1,4 +1,4 @@
-(() => {
+(() => 
     const aviso = document.getElementById("aviso-mapa")
     const lista = document.getElementById("lista-sedes")
 
