@@ -7,7 +7,7 @@ Description: >
 Parameters:
   RepositoriosPermitidos:
     Type: CommaDelimitedList
-    Description: Repos (owner/repo) que pueden desplegar, solo desde la rama master
+    Description: Repos (owner/repo) que pueden desplegar (rama master / entorno produccion)
     Default: GabrielAnc514/Proyecto_Tienda,Geraldy2103/U_Proyecto_Tienda
   CrearProveedorOidc:
     Type: String
@@ -117,6 +117,13 @@ Resources:
                     - { Repo: !Select [0, !Ref RepositoriosPermitidos] }
                   - !Sub
                     - "repo:${Repo}:ref:refs/heads/master"
+                    - { Repo: !Select [1, !Ref RepositoriosPermitidos] }
+                  # el job de despliegue usa el entorno "produccion" (solo se ejecuta en master)
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
+                    - { Repo: !Select [0, !Ref RepositoriosPermitidos] }
+                  - !Sub
+                    - "repo:${Repo}:environment:produccion"
                     - { Repo: !Select [1, !Ref RepositoriosPermitidos] }
       Policies:
         - PolicyName: publicar-sitio
