@@ -1,3 +1,4 @@
+(function () {
 "use strict";
 
 /* Funciones puras de la tienda (sin base de datos ni DOM).
@@ -51,8 +52,10 @@ const totalUnidades = (carrito) => carrito.reduce((suma, item) => suma + item.ca
 /* Compra mayorista: 12 unidades o más de un mismo producto */
 const productosMayoristas = (carrito, minimo = 12) => carrito.filter(item => item.cantidad >= minimo)
 
-/* En Node se exporta; en el navegador las funciones quedan disponibles tal cual */
-if (typeof module !== "undefined" && module.exports) {
-    module.exports = { escaparHTML, soles, tarjetaValida, precioFinal, estadoStock,
-        cantidadEnCarrito, puedeAgregar, agregarAlCarrito, totalUnidades, productosMayoristas }
-}
+/* En Node se exporta; en el navegador se publica como window.Utils (lo usa js/main.js).
+   Todo va dentro de una función para no chocar con los nombres que main.js define (soles, escaparHTML...). */
+const api = { escaparHTML, soles, tarjetaValida, precioFinal, estadoStock,
+    cantidadEnCarrito, puedeAgregar, agregarAlCarrito, totalUnidades, productosMayoristas }
+if (typeof module !== "undefined" && module.exports) module.exports = api
+else window.Utils = api
+})()
